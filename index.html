@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#211e1b">
+  <title>弈境</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="stage-3d" id="stage3d" aria-label="3D 实木中国象棋对弈桌面"></div>
+
+  <div class="hud-overlay">
+    <aside class="glass-dock" aria-label="对弈控制面板">
+      <div class="dock-header">
+        <div class="brand">
+          <div class="brand-seal" aria-hidden="true"><span>弈</span></div>
+          <h1>弈境</h1>
+        </div>
+        <div class="round-badge">第 <strong id="roundCount">0</strong> 回合</div>
+      </div>
+
+      <div class="status-eval-card" id="statusCard" data-mode="thinking">
+        <div class="status-row">
+          <div class="status-mark" id="statusMark">载</div>
+          <div class="status-text">
+            <strong id="statusTitle">棋局准备中…</strong>
+            <span id="statusSubtitle">请稍候</span>
+          </div>
+          <div class="thinking-dots" id="thinkingDots" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+
+        <div class="eval-section">
+          <div class="eval-head">
+            <span id="evalLabel">你的胜率</span>
+            <strong id="evalPercent">50.0%</strong>
+          </div>
+          <div class="eval-track">
+            <div class="eval-fill" id="evalFill"></div>
+            <i class="eval-mid" aria-hidden="true"></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="dock-controls">
+        <div class="switch-row">
+          <div class="segmented" id="difficultySwitch" role="tablist" aria-label="对弈难度">
+            <button type="button" data-difficulty="novice" role="tab" aria-selected="false">新手</button>
+            <button type="button" data-difficulty="master" role="tab" aria-selected="true" class="active">大师</button>
+            <button type="button" data-difficulty="unbeatable" role="tab" aria-selected="false">无敌</button>
+          </div>
+          <div class="segmented side-seg" id="sideSwitch" role="tablist" aria-label="执子选择">
+            <button type="button" data-side="w" role="tab" aria-selected="true" class="active">执红</button>
+            <button type="button" data-side="b" role="tab" aria-selected="false">执黑</button>
+          </div>
+        </div>
+
+        <div class="actions-grid">
+          <button class="glass-btn glass-btn-gold" id="hintButton" type="button">
+            <span id="hintLabel">指点 (3/3)</span>
+            <kbd>H</kbd>
+          </button>
+          <button class="glass-btn" id="viewButton" type="button">
+            <span id="viewLabel">纯俯视</span>
+            <kbd>V</kbd>
+          </button>
+          <button class="glass-btn" id="undoButton" type="button">
+            <span>悔棋</span>
+            <kbd>Z</kbd>
+          </button>
+          <button class="glass-btn glass-btn-primary" id="restartButton" type="button">
+            <span>重开</span>
+            <kbd>R</kbd>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="result-overlay" id="resultOverlay" hidden>
+    <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="result-seal" id="resultSeal">胜</div>
+      <span class="result-kicker" id="resultKicker">红方胜</span>
+      <h2 id="resultTitle">绝杀</h2>
+      <p id="resultSubtitle">落子如飞，妙手绝杀。</p>
+      <div class="result-stats">
+        <div><span>难度</span><strong id="resultDifficulty">大师</strong></div>
+        <div><span>回合</span><strong id="resultRounds">0 回合</strong></div>
+      </div>
+      <button class="glass-btn glass-btn-primary btn-wide" id="resultRestart" type="button">再来一局</button>
+    </div>
+  </div>
+
+  <script src="js/rules.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
