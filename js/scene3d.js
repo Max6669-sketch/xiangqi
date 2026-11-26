@@ -1467,7 +1467,7 @@ export class XiangqiScene3D {
       rightShift = Math.min(2.6, visibleWidth * desiredScreenOffsetRatio * 0.92);
     }
 
-    const forwardShift = isDesktopWide ? 0 : 2.35;
+    const forwardShift = isDesktopWide ? 0 : 0.15;
     return { dist, rightShift, forwardShift };
   }
 

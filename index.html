@@ -2,78 +2,152 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#211e1b">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#161412">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="弈境">
   <title>弈境</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div class="stage-3d" id="stage3d" aria-label="3D 实木中国象棋对弈桌面"></div>
 
   <div class="hud-overlay">
     <aside class="glass-dock" aria-label="对弈控制面板">
-      <div class="dock-header">
-        <div class="brand">
-          <div class="brand-seal" aria-hidden="true"><span>弈</span></div>
-          <h1>弈境</h1>
+      <div class="dock-top-zone">
+        <div class="dock-header">
+          <div class="brand">
+            <div class="brand-seal" aria-hidden="true"><span>弈</span></div>
+            <h1>弈境</h1>
+          </div>
+          <div class="header-right">
+            <div class="round-badge">第 <strong id="roundCount">0</strong> 回合</div>
+            <button class="icon-pill-btn" id="muteButton" type="button" aria-label="切换音效" aria-pressed="false" title="音效开关 (M)">
+              <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+            </button>
+          </div>
         </div>
-        <div class="round-badge">第 <strong id="roundCount">0</strong> 回合</div>
+
+        <div class="status-eval-card" id="statusCard" data-mode="thinking">
+          <div class="status-row">
+            <div class="status-mark" id="statusMark">载</div>
+            <div class="status-text">
+              <strong id="statusTitle">棋局准备中…</strong>
+              <span id="statusSubtitle">请稍候</span>
+            </div>
+            <div class="thinking-dots" id="thinkingDots" aria-hidden="true"><i></i><i></i><i></i></div>
+          </div>
+
+          <div class="eval-section">
+            <div class="eval-head">
+              <span id="evalLabel">你的胜率</span>
+              <strong id="evalPercent">50.0%</strong>
+            </div>
+            <div class="eval-track">
+              <div class="eval-fill" id="evalFill"></div>
+              <i class="eval-mid" aria-hidden="true"></i>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="status-eval-card" id="statusCard" data-mode="thinking">
-        <div class="status-row">
-          <div class="status-mark" id="statusMark">载</div>
-          <div class="status-text">
-            <strong id="statusTitle">棋局准备中…</strong>
-            <span id="statusSubtitle">请稍候</span>
+      <div class="settings-backdrop" id="settingsBackdrop" aria-hidden="true"></div>
+
+      <div class="settings-drawer" id="settingsDrawer" role="dialog" aria-label="对弈设置">
+        <div class="drawer-head">
+          <span class="drawer-handle" aria-hidden="true"></span>
+          <div class="drawer-title-row">
+            <h2>对弈设置</h2>
+            <button class="drawer-close" id="closeSettingsButton" type="button" aria-label="关闭设置">完成</button>
           </div>
-          <div class="thinking-dots" id="thinkingDots" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
 
-        <div class="eval-section">
-          <div class="eval-head">
-            <span id="evalLabel">你的胜率</span>
-            <strong id="evalPercent">50.0%</strong>
-          </div>
-          <div class="eval-track">
-            <div class="eval-fill" id="evalFill"></div>
-            <i class="eval-mid" aria-hidden="true"></i>
-          </div>
-        </div>
-      </div>
-
-      <div class="dock-controls">
         <div class="switch-row">
-          <div class="segmented" id="difficultySwitch" role="tablist" aria-label="对弈难度">
-            <button type="button" data-difficulty="novice" role="tab" aria-selected="false">新手</button>
-            <button type="button" data-difficulty="master" role="tab" aria-selected="true" class="active">大师</button>
-            <button type="button" data-difficulty="unbeatable" role="tab" aria-selected="false">无敌</button>
+          <div class="setting-block">
+            <span class="setting-label">难度</span>
+            <div class="segmented" id="difficultySwitch" role="tablist" aria-label="对弈难度">
+              <button type="button" data-difficulty="novice" role="tab" aria-selected="false">新手</button>
+              <button type="button" data-difficulty="master" role="tab" aria-selected="true" class="active">大师</button>
+              <button type="button" data-difficulty="unbeatable" role="tab" aria-selected="false">无敌</button>
+            </div>
           </div>
-          <div class="segmented side-seg" id="sideSwitch" role="tablist" aria-label="执子选择">
-            <button type="button" data-side="w" role="tab" aria-selected="true" class="active">执红</button>
-            <button type="button" data-side="b" role="tab" aria-selected="false">执黑</button>
-          </div>
-        </div>
 
-        <div class="actions-grid">
-          <button class="glass-btn glass-btn-gold" id="hintButton" type="button">
-            <span id="hintLabel">指点 (3/3)</span>
-            <kbd>H</kbd>
-          </button>
-          <button class="glass-btn" id="viewButton" type="button">
-            <span id="viewLabel">纯俯视</span>
-            <kbd>V</kbd>
-          </button>
-          <button class="glass-btn" id="undoButton" type="button">
-            <span>悔棋</span>
-            <kbd>Z</kbd>
-          </button>
-          <button class="glass-btn glass-btn-primary" id="restartButton" type="button">
-            <span>重开</span>
-            <kbd>R</kbd>
-          </button>
+          <div class="setting-block">
+            <span class="setting-label">执子</span>
+            <div class="segmented side-seg" id="sideSwitch" role="tablist" aria-label="执子选择">
+              <button type="button" data-side="w" role="tab" aria-selected="true" class="active">执红</button>
+              <button type="button" data-side="b" role="tab" aria-selected="false">执黑</button>
+            </div>
+          </div>
+
+          <div class="drawer-sound-row">
+            <span class="setting-label">落子音效</span>
+            <button class="glass-btn drawer-mute-btn" id="drawerMuteButton" type="button">
+              <span id="drawerMuteText">已开启</span>
+            </button>
+          </div>
         </div>
+      </div>
+
+      <div class="actions-dock">
+        <button class="glass-btn glass-btn-gold" id="hintButton" type="button">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+            <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
+          </svg>
+          <span id="hintLabel">指点 (3/3)</span>
+          <kbd>H</kbd>
+        </button>
+
+        <button class="glass-btn" id="viewButton" type="button">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span id="viewLabel">纯俯视</span>
+          <kbd>V</kbd>
+        </button>
+
+        <button class="glass-btn" id="undoButton" type="button">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7v6h6"></path>
+            <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+          </svg>
+          <span>悔棋</span>
+          <kbd>Z</kbd>
+        </button>
+
+        <button class="glass-btn glass-btn-primary" id="restartButton" type="button">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+            <path d="M21 3v5h-5"></path>
+          </svg>
+          <span>重开</span>
+          <kbd>R</kbd>
+        </button>
+
+        <button class="glass-btn settings-trigger-btn" id="settingsButton" type="button" aria-label="打开设置" aria-expanded="false">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>设置</span>
+        </button>
       </div>
     </aside>
   </div>
@@ -85,7 +159,7 @@
       <div class="result-seal" id="resultSeal">胜</div>
       <span class="result-kicker" id="resultKicker">红方胜</span>
       <h2 id="resultTitle">绝杀</h2>
-      <p id="resultSubtitle">落子如飞，妙手绝杀。</p>
+      <p id="resultSubtitle">妙手绝杀，大获全胜。</p>
       <div class="result-stats">
         <div><span>难度</span><strong id="resultDifficulty">大师</strong></div>
         <div><span>回合</span><strong id="resultRounds">0 回合</strong></div>
@@ -94,7 +168,7 @@
     </div>
   </div>
 
-  <script src="js/rules.js"></script>
-  <script type="module" src="js/app.js"></script>
+  <script src="./js/rules.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>

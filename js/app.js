@@ -14,12 +14,34 @@ const DIFFICULTY = {
 const MAX_HINTS_PER_GAME = 3;
 const HINT_MOVETIME_MS = 1000;
 const MOVE_ANIM_LANDING_MS = 230;
-const ENGINE_WORKER_PATH = "engine/pikafish.worker.js";
+const ENGINE_WORKER_PATH = "./engine/pikafish.worker.js";
+const MUTE_STORAGE_KEY = "yijing_muted";
 
 let engineWorker = null;
 let engineReadyPromise = null;
 let engineRequestSeq = 0;
 const pendingEngineRequests = new Map();
+
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+  });
+}
+
+function readMutedPref() {
+  try {
+    return window.localStorage.getItem(MUTE_STORAGE_KEY) === "1";
+  } catch (_) {
+    return false;
+  }
+}
+
+function writeMutedPref(muted) {
+  try {
+    window.localStorage.setItem(MUTE_STORAGE_KEY, muted ? "1" : "0");
+  } catch (_) {}
+}
 
 function ensureEngineWorker() {
   if (engineReadyPromise) return engineReadyPromise;
@@ -132,6 +154,9 @@ async function requestEngineSearch(fen, searchOptions, signal) {
 const dom = {
   stage3d: document.getElementById("stage3d"),
   roundCount: document.getElementById("roundCount"),
+  muteButton: document.getElementById("muteButton"),
+  drawerMuteButton: document.getElementById("drawerMuteButton"),
+  drawerMuteText: document.getElementById("drawerMuteText"),
   statusCard: document.getElementById("statusCard"),
   statusMark: document.getElementById("statusMark"),
   statusTitle: document.getElementById("statusTitle"),
@@ -141,6 +166,10 @@ const dom = {
   evalFill: document.getElementById("evalFill"),
   difficultySwitch: document.getElementById("difficultySwitch"),
   sideSwitch: document.getElementById("sideSwitch"),
+  settingsButton: document.getElementById("settingsButton"),
+  settingsDrawer: document.getElementById("settingsDrawer"),
+  settingsBackdrop: document.getElementById("settingsBackdrop"),
+  closeSettingsButton: document.getElementById("closeSettingsButton"),
   hintButton: document.getElementById("hintButton"),
   hintLabel: document.getElementById("hintLabel"),
   viewButton: document.getElementById("viewButton"),
@@ -172,6 +201,8 @@ const state = {
   hintsLeft: MAX_HINTS_PER_GAME,
   activeHint: null,
   viewMode: "3d",
+  muted: readMutedPref(),
+  settingsOpen: false,
   gameOver: false,
   inCheck: false,
   result: null,
@@ -190,6 +221,7 @@ let aiAbortController = null;
 let hintAbortController = null;
 
 function init() {
+  registerServiceWorker();
   scene3d = new XiangqiScene3D(dom.stage3d, {
     onSquareClick: handleSquare,
     onInteract: ensureAudio,
@@ -233,6 +265,30 @@ function syncScene(options = {}) {
     inCheckKing: checkedKing,
     board: state.board,
   });
+}
+
+function setSettingsOpen(open) {
+  state.settingsOpen = Boolean(open);
+  dom.settingsDrawer.classList.toggle("open", state.settingsOpen);
+  dom.settingsBackdrop.classList.toggle("open", state.settingsOpen);
+  dom.settingsButton.setAttribute("aria-expanded", state.settingsOpen ? "true" : "false");
+}
+
+function updateMuteUi() {
+  dom.muteButton.classList.toggle("muted", state.muted);
+  dom.muteButton.setAttribute("aria-pressed", state.muted ? "true" : "false");
+  dom.drawerMuteText.textContent = state.muted ? "已静音" : "已开启";
+}
+
+function toggleMute() {
+  state.muted = !state.muted;
+  writeMutedPref(state.muted);
+  updateMuteUi();
+  if (!state.muted) {
+    ensureAudio();
+    playSelect();
+  }
+  showToast(state.muted ? "已静音" : "已开启落子音效");
 }
 
 function updateEval() {
@@ -323,6 +379,7 @@ function updatePanel() {
     button.disabled = busy;
   }
 
+  updateMuteUi();
   updateEval();
   updateStatus();
 }
@@ -363,6 +420,7 @@ function resetGame(showMessage = true) {
   state.mate = null;
   state.engineError = false;
   clearActiveHint();
+  setSettingsOpen(false);
   dom.resultOverlay.hidden = true;
 
   renderAll({ instant: true });
@@ -400,6 +458,7 @@ function toggleViewMode() {
 }
 
 function ensureAudio() {
+  if (state.muted) return null;
   try {
     if (!audioContext) {
       const AudioCtor = window.AudioContext || window.webkitAudioContext;
@@ -414,6 +473,7 @@ function ensureAudio() {
 }
 
 function playWood(capture = false) {
+  if (state.muted) return;
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -453,6 +513,7 @@ function playWood(capture = false) {
 }
 
 function playSelect() {
+  if (state.muted) return;
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -470,9 +531,52 @@ function playSelect() {
   oscillator.stop(now + 0.055);
 }
 
-function scheduleLandingSound(epoch, captured) {
+function playCheck() {
+  if (state.muted) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  const tones = [
+    { delay: 0.04, freq: 784, dur: 0.22, peak: 0.14 },
+    { delay: 0.15, freq: 1046.5, dur: 0.28, peak: 0.12 },
+  ];
+
+  for (const tone of tones) {
+    const start = now + tone.delay;
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(tone.freq, start);
+    overtone.type = "sine";
+    overtone.frequency.setValueAtTime(tone.freq * 2, start);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(tone.peak, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.dur);
+
+    const overGain = ctx.createGain();
+    overGain.gain.value = 0.28;
+
+    osc.connect(gain);
+    overtone.connect(overGain);
+    overGain.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(start);
+    overtone.start(start);
+    osc.stop(start + tone.dur + 0.02);
+    overtone.stop(start + tone.dur + 0.02);
+  }
+}
+
+function scheduleLandingAudio(epoch, captured, inCheck) {
   window.setTimeout(() => {
-    if (epoch === state.epoch) playWood(captured);
+    if (epoch !== state.epoch) return;
+    playWood(captured);
+    if (inCheck) playCheck();
   }, MOVE_ANIM_LANDING_MS);
 }
 
@@ -552,10 +656,10 @@ function makePlayerMove(from, to) {
   state.engineError = false;
 
   const epoch = state.epoch;
-  scheduleLandingSound(epoch, Boolean(captured));
-
   const status = R.getGameStatus(state.board, aiSide);
   state.inCheck = status.inCheck;
+  scheduleLandingAudio(epoch, Boolean(captured), status.inCheck);
+
   const moveAnimOpt = {
     move: { from: playerEntry.from, to: playerEntry.to, captured },
   };
@@ -624,7 +728,7 @@ function applyEngineMove(aiSide, data) {
 
   const status = R.getGameStatus(state.board, state.turn);
   state.inCheck = status.inCheck;
-  scheduleLandingSound(state.epoch, Boolean(captured));
+  scheduleLandingAudio(state.epoch, Boolean(captured), status.inCheck);
   renderAll({ move: { from: entry.from, to: entry.to, captured } });
 
   if (status.over) finishGame(status.winner, status.reason);
@@ -863,6 +967,11 @@ function bindEvents() {
     const button = event.target.closest("button[data-side]");
     if (button) setPlayerSide(button.dataset.side === "w" ? RED : BLACK);
   });
+  dom.muteButton.addEventListener("click", toggleMute);
+  dom.drawerMuteButton.addEventListener("click", toggleMute);
+  dom.settingsButton.addEventListener("click", () => setSettingsOpen(!state.settingsOpen));
+  dom.closeSettingsButton.addEventListener("click", () => setSettingsOpen(false));
+  dom.settingsBackdrop.addEventListener("click", () => setSettingsOpen(false));
   dom.hintButton.addEventListener("click", requestMasterHint);
   dom.viewButton.addEventListener("click", toggleViewMode);
   dom.undoButton.addEventListener("click", undoMove);
@@ -874,12 +983,17 @@ function bindEvents() {
     if (tag === "INPUT" || tag === "TEXTAREA") return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
-    if (key === "h") {
+    if (key === "escape" && state.settingsOpen) {
+      setSettingsOpen(false);
+    } else if (key === "h") {
       event.preventDefault();
       requestMasterHint();
     } else if (key === "v") {
       event.preventDefault();
       toggleViewMode();
+    } else if (key === "m") {
+      event.preventDefault();
+      toggleMute();
     } else if (key === "z") {
       event.preventDefault();
       undoMove();
