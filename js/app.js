@@ -174,6 +174,8 @@ const dom = {
   hintLabel: document.getElementById("hintLabel"),
   viewButton: document.getElementById("viewButton"),
   viewLabel: document.getElementById("viewLabel"),
+  lockViewButton: document.getElementById("lockViewButton"),
+  lockViewLabel: document.getElementById("lockViewLabel"),
   undoButton: document.getElementById("undoButton"),
   restartButton: document.getElementById("restartButton"),
   toast: document.getElementById("toast"),
@@ -201,6 +203,7 @@ const state = {
   hintsLeft: MAX_HINTS_PER_GAME,
   activeHint: null,
   viewMode: "3d",
+  cameraLocked: true,
   muted: readMutedPref(),
   settingsOpen: false,
   gameOver: false,
@@ -223,6 +226,7 @@ let hintAbortController = null;
 function init() {
   registerServiceWorker();
   scene3d = new XiangqiScene3D(dom.stage3d, {
+    cameraLocked: state.cameraLocked,
     onSquareClick: handleSquare,
     onInteract: ensureAudio,
   });
@@ -365,6 +369,9 @@ function updatePanel() {
   dom.hintButton.disabled = !canRequestHint();
   dom.hintLabel.textContent = `指点 (${state.hintsLeft}/${MAX_HINTS_PER_GAME})`;
   dom.viewLabel.textContent = state.viewMode === "top" ? "3D 视角" : "纯俯视";
+  dom.lockViewButton.classList.toggle("locked", state.cameraLocked);
+  dom.lockViewButton.setAttribute("aria-pressed", state.cameraLocked ? "true" : "false");
+  dom.lockViewLabel.textContent = state.cameraLocked ? "已锁定" : "自由视角";
 
   for (const button of dom.sideSwitch.querySelectorAll("button")) {
     const active = button.dataset.side === state.playerSide;
@@ -455,6 +462,17 @@ function toggleViewMode() {
   if (scene3d) scene3d.setViewMode(state.viewMode);
   updatePanel();
   showToast(state.viewMode === "top" ? "已切换为纯俯视全局视角" : "已恢复斜 45° 3D 视角");
+}
+
+function toggleCameraLock() {
+  state.cameraLocked = !state.cameraLocked;
+  if (scene3d) scene3d.setCameraLocked(state.cameraLocked);
+  updatePanel();
+  showToast(
+    state.cameraLocked
+      ? "已锁定棋盘视角，选子落子更稳固"
+      : "已切换为自由调节，可拖拽旋转或缩放视角"
+  );
 }
 
 function ensureAudio() {
@@ -974,6 +992,7 @@ function bindEvents() {
   dom.settingsBackdrop.addEventListener("click", () => setSettingsOpen(false));
   dom.hintButton.addEventListener("click", requestMasterHint);
   dom.viewButton.addEventListener("click", toggleViewMode);
+  dom.lockViewButton.addEventListener("click", toggleCameraLock);
   dom.undoButton.addEventListener("click", undoMove);
   dom.restartButton.addEventListener("click", () => resetGame(true));
   dom.resultRestart.addEventListener("click", () => resetGame(true));
@@ -991,6 +1010,9 @@ function bindEvents() {
     } else if (key === "v") {
       event.preventDefault();
       toggleViewMode();
+    } else if (key === "l") {
+      event.preventDefault();
+      toggleCameraLock();
     } else if (key === "m") {
       event.preventDefault();
       toggleMute();

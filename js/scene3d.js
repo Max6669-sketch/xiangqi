@@ -12,8 +12,8 @@ const GLYPHS = {
 };
 
 const VIEW_MODES = {
-  "3d": { polar: 0.82, distScale: 1.0 },
-  top: { polar: 0.035, distScale: 0.98 },
+  "3d": { polar: 0.72, distScale: 1.0 },
+  top: { polar: 0.035, distScale: 1.0 },
 };
 
 function boardToWorld(row, col) {
@@ -163,10 +163,10 @@ function createBoardTexture(flipped, maxAnisotropy) {
   // Warm amber rosewood / huanghuali pearwood base
   drawWoodNoise(ctx, W, H, ["#d3934a", "#df9f56", "#c6833c"], 380, true);
 
-  // Subtle radial warmth & edge polish vignette
-  const edgeGrad = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.72);
-  edgeGrad.addColorStop(0, "rgba(255, 235, 195, 0.12)");
-  edgeGrad.addColorStop(1, "rgba(52, 24, 6, 0.20)");
+  // Subtle radial warmth with very light edge softening (keeps corners bright)
+  const edgeGrad = ctx.createRadialGradient(W / 2, H / 2, W * 0.32, W / 2, H / 2, W * 0.78);
+  edgeGrad.addColorStop(0, "rgba(255, 240, 208, 0.10)");
+  edgeGrad.addColorStop(1, "rgba(68, 34, 12, 0.06)");
   ctx.fillStyle = edgeGrad;
   ctx.fillRect(0, 0, W, H);
 
@@ -504,10 +504,10 @@ function createStudioBackdropTexture() {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
-  const grad = ctx.createRadialGradient(size * 0.45, size * 0.44, 30, size * 0.5, size * 0.5, size * 0.72);
-  grad.addColorStop(0, "#2f2a25");
-  grad.addColorStop(0.55, "#221f1c");
-  grad.addColorStop(1, "#161412");
+  const grad = ctx.createRadialGradient(size * 0.44, size * 0.46, 40, size * 0.5, size * 0.5, size * 0.78);
+  grad.addColorStop(0, "#322d28");
+  grad.addColorStop(0.65, "#25211d");
+  grad.addColorStop(1, "#1a1714");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
@@ -575,6 +575,7 @@ export class XiangqiScene3D {
     this.onInteract = callbacks.onInteract || (() => {});
 
     this.viewMode = "3d";
+    this.cameraLocked = callbacks.cameraLocked !== undefined ? Boolean(callbacks.cameraLocked) : true;
     this.playerSide = "w";
     this.baseAzimuth = 0;
     this.azimuthOffset = 0;
@@ -584,6 +585,7 @@ export class XiangqiScene3D {
     this.targetPolar = VIEW_MODES["3d"].polar;
     this.userDistScale = 1.0;
     this.targetDistScale = 1.0;
+    this.cameraLayout = null;
 
     this.pieceMap = new Map();
     this.flyingMoves = [];
@@ -631,72 +633,77 @@ export class XiangqiScene3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
     this.renderer.domElement.style.touchAction = "none";
+    this.renderer.domElement.style.cursor = this.cameraLocked ? "default" : "grab";
     this.container.appendChild(this.renderer.domElement);
     this.maxAnisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy() || 4);
   }
 
   _initScene() {
     this.scene = new THREE.Scene();
-    const fogColor = 0x211e1b;
     this.backdropTex = createStudioBackdropTexture();
     this.scene.background = this.backdropTex;
-    this.scene.fog = new THREE.FogExp2(fogColor, 0.0155);
+    this.scene.fog = null;
 
     this.envRT = createStudioEnvironment(this.renderer);
     this.scene.environment = this.envRT.texture;
     if ("environmentIntensity" in this.scene) {
-      this.scene.environmentIntensity = 0.72;
+      this.scene.environmentIntensity = 0.88;
     }
 
-    // FOV 35 reduces perspective distortion and gives a cinematic lens look
-    this.camera = new THREE.PerspectiveCamera(35, 1, 0.5, 140);
+    // FOV 35 reduces perspective distortion and gives a crisp tabletop lens look
+    this.camera = new THREE.PerspectiveCamera(35, 1, 0.5, 160);
     this.cameraTarget = new THREE.Vector3(0, 0.05, 0);
 
-    // Three-point studio lighting
-    // 1. Low-intensity warm/charcoal hemisphere ambient light
-    const hemi = new THREE.HemisphereLight(0xfff1dc, 0x28221c, 0.62);
+    // Balanced studio lighting — even illumination across all four corners (no dark shadow pockets)
+    const ambient = new THREE.AmbientLight(0xfff5e8, 0.62);
+    this.scene.add(ambient);
+
+    const hemi = new THREE.HemisphereLight(0xfff4e2, 0x453b31, 0.96);
     this.scene.add(hemi);
 
-    // 2. Warm white primary key spotlight casting soft angled shadows
-    const keySpot = new THREE.SpotLight(0xffe9ca, 2.75, 50, Math.PI / 3.4, 0.65, 0);
-    keySpot.position.set(4.8, 14.8, 6.2);
-    keySpot.target.position.set(0, 0, 0);
-    keySpot.castShadow = true;
-    keySpot.shadow.mapSize.width = 2048;
-    keySpot.shadow.mapSize.height = 2048;
-    keySpot.shadow.camera.near = 6;
-    keySpot.shadow.camera.far = 32;
-    keySpot.shadow.focus = 0.85;
-    keySpot.shadow.radius = 2.5;
-    keySpot.shadow.bias = -0.00035;
-    keySpot.shadow.normalBias = 0.022;
-    this.scene.add(keySpot);
-    this.scene.add(keySpot.target);
+    // High-angle overhead-front DirectionalLight with wide orthographic shadow camera
+    const keyDir = new THREE.DirectionalLight(0xfff1dc, 1.55);
+    keyDir.position.set(1.4, 18.5, 4.4);
+    keyDir.target.position.set(0, 0, 0);
+    keyDir.castShadow = true;
+    keyDir.shadow.mapSize.width = 2048;
+    keyDir.shadow.mapSize.height = 2048;
+    keyDir.shadow.camera.left = -7.8;
+    keyDir.shadow.camera.right = 7.8;
+    keyDir.shadow.camera.top = 8.8;
+    keyDir.shadow.camera.bottom = -8.8;
+    keyDir.shadow.camera.near = 2;
+    keyDir.shadow.camera.far = 36;
+    keyDir.shadow.radius = 3.2;
+    keyDir.shadow.bias = -0.0003;
+    keyDir.shadow.normalBias = 0.018;
+    this.scene.add(keyDir);
+    this.scene.add(keyDir.target);
 
-    // 3. Subtle cool-toned back-side rim light to sculpt piece & frame bevels
-    const rimLight = new THREE.DirectionalLight(0xb8d4ff, 0.78);
-    rimLight.position.set(-7.5, 6.8, -8.5);
+    // Front-left fill light keeps bottom-left corner & red/black pieces crisp and evenly lit
+    const frontLeftFill = new THREE.DirectionalLight(0xfff0dd, 0.68);
+    frontLeftFill.position.set(-7.5, 9.0, 7.5);
+    this.scene.add(frontLeftFill);
+
+    // Subtle cool back-right rim light to sculpt bevels without darkening corners
+    const rimLight = new THREE.DirectionalLight(0xc8deff, 0.54);
+    rimLight.position.set(6.5, 8.2, -8.5);
     this.scene.add(rimLight);
 
-    // Gentle warm front fill so deep shadows retain detail
-    const fillLight = new THREE.DirectionalLight(0xffebd4, 0.28);
-    fillLight.position.set(-4.5, 4.5, 8.0);
-    this.scene.add(fillLight);
-
-    // Large matte charcoal slate / dark walnut studio tabletop
+    // Matte dark walnut / slate tabletop
     const tableTex = createTableTexture(this.maxAnisotropy);
     const tableGeo = new THREE.CircleGeometry(75, 72);
     const tableMat = new THREE.MeshStandardMaterial({
       map: tableTex,
-      color: 0x35302b,
+      color: 0x3b352f,
       roughness: 0.86,
-      metalness: 0.06,
+      metalness: 0.05,
       envMapIntensity: 0.35,
     });
     const table = new THREE.Mesh(tableGeo, tableMat);
@@ -1005,10 +1012,24 @@ export class XiangqiScene3D {
     this.targetPolar = VIEW_MODES[mode].polar;
     this.targetAzimuthOffset = 0;
     this.targetDistScale = VIEW_MODES[mode].distScale;
+    this.fitBoardToViewport();
   }
 
   getViewMode() {
     return this.viewMode;
+  }
+
+  setCameraLocked(locked) {
+    this.cameraLocked = Boolean(locked);
+    this.pointerState.active = false;
+    this.pointerState.dragging = false;
+    if (this.renderer && this.renderer.domElement) {
+      this.renderer.domElement.style.cursor = this.cameraLocked ? "default" : "grab";
+    }
+  }
+
+  isCameraLocked() {
+    return this.cameraLocked;
   }
 
   syncBoard(board, options = {}) {
@@ -1333,6 +1354,9 @@ export class XiangqiScene3D {
         lastY: event.clientY,
         dragging: false,
       };
+      if (!this.cameraLocked) {
+        domEl.style.cursor = "grabbing";
+      }
       try {
         domEl.setPointerCapture(event.pointerId);
       } catch (_) {}
@@ -1340,6 +1364,9 @@ export class XiangqiScene3D {
 
     this._onPointerMove = (event) => {
       if (!this.pointerState.active || event.pointerId !== this.pointerState.pointerId) return;
+      if (this.cameraLocked) {
+        return;
+      }
       const dxTotal = event.clientX - this.pointerState.startX;
       const dyTotal = event.clientY - this.pointerState.startY;
       if (!this.pointerState.dragging && Math.hypot(dxTotal, dyTotal) > 6) {
@@ -1348,8 +1375,8 @@ export class XiangqiScene3D {
       if (this.pointerState.dragging) {
         const dx = event.clientX - this.pointerState.lastX;
         const dy = event.clientY - this.pointerState.lastY;
-        this.targetAzimuthOffset = Math.max(-0.65, Math.min(0.65, this.targetAzimuthOffset - dx * 0.0048));
-        this.targetPolar = Math.max(0.03, Math.min(1.08, this.targetPolar - dy * 0.0042));
+        this.targetAzimuthOffset = Math.max(-0.75, Math.min(0.75, this.targetAzimuthOffset - dx * 0.0048));
+        this.targetPolar = Math.max(0.035, Math.min(1.06, this.targetPolar - dy * 0.0042));
       }
       this.pointerState.lastX = event.clientX;
       this.pointerState.lastY = event.clientY;
@@ -1357,8 +1384,11 @@ export class XiangqiScene3D {
 
     this._onPointerUp = (event) => {
       if (!this.pointerState.active || event.pointerId !== this.pointerState.pointerId) return;
-      const wasDragging = this.pointerState.dragging;
+      const wasDragging = !this.cameraLocked && this.pointerState.dragging;
       this.pointerState.active = false;
+      if (!this.cameraLocked) {
+        domEl.style.cursor = "grab";
+      }
       try {
         if (domEl.hasPointerCapture(event.pointerId)) {
           domEl.releasePointerCapture(event.pointerId);
@@ -1374,10 +1404,14 @@ export class XiangqiScene3D {
     this._onPointerCancel = (event) => {
       if (event.pointerId === this.pointerState.pointerId) {
         this.pointerState.active = false;
+        if (!this.cameraLocked) {
+          domEl.style.cursor = "grab";
+        }
       }
     };
 
     this._onWheel = (event) => {
+      if (this.cameraLocked) return;
       event.preventDefault();
       this.targetDistScale = Math.max(0.76, Math.min(1.32, this.targetDistScale + event.deltaY * 0.00055));
     };
@@ -1434,40 +1468,73 @@ export class XiangqiScene3D {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    this.fitBoardToViewport();
+  }
+
+  fitBoardToViewport() {
+    this.cameraLayout = this._computeCameraLayout();
+    return this.cameraLayout;
   }
 
   _computeCameraLayout() {
     const w = this.viewportWidth || 1280;
     const h = this.viewportHeight || 800;
     const aspect = w / h;
-    const isTop = this.viewMode === "top";
     const isDesktopWide = w > 960;
     const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const tanH = tanV * Math.max(aspect, 0.4);
+    const tanH = tanV * Math.max(aspect, 0.35);
 
-    // Reserve right floating dock space on desktop so the board balances cleanly in the open left region
-    const panelReservePx = isDesktopWide ? 316 : 0;
-    const effectiveAspect = Math.max(0.45, (w - panelReservePx) / h);
-    const effectiveTanH = tanV * effectiveAspect;
+    // Desktop: reserve right panel (~25-28% width) so board fills left 72-75% area generously
+    const dockWidth = isDesktopWide ? Math.min(368, Math.max(296, w * 0.255)) : 0;
+    const panelReservePx = isDesktopWide ? dockWidth + 28 : 0;
 
-    const halfBoardW = 5.42;
-    const halfBoardD = 6.08;
+    // Available canvas region for the board
+    const availW = isDesktopWide ? Math.max(320, w - panelReservePx - 24) : Math.max(240, w - 12);
+    const availH = isDesktopWide ? Math.max(320, h - 20) : Math.max(260, h - 148);
 
-    const distH = (halfBoardW * 1.12) / effectiveTanH;
-    // Project vertical board span cleanly at angled 35° FOV
-    const verticalFactor = isTop ? 1.12 : 1.04;
-    const distV = (halfBoardD * verticalFactor) / tanV;
-    const dist = Math.min(46, Math.max(distH, distV, 19.6));
+    const effTanH = tanH * (availW / w);
+    const effTanV = tanV * (availH / h);
 
-    // Calculate optical horizontal centering offset in world units
+    // Fill 87%-94% of available canvas without clipping any outer frame corner
+    const fillH = isDesktopWide ? 0.89 : 0.94;
+    const fillV = isDesktopWide ? 0.90 : 0.91;
+
+    const polar = Math.max(0.035, Math.min(1.06, this.targetPolar));
+    const sinP = Math.sin(polar);
+    const cosP = Math.cos(polar);
+
+    // Board + outer frame + piece height bounding corners relative to (0, 0.05, 0)
+    const halfW = 5.36;
+    const halfD = 6.02;
+    const yVals = [-0.15, 0.36];
+
+    let requiredDist = 12.0;
+    for (const px of [-halfW, halfW]) {
+      for (const pz of [-halfD, halfD]) {
+        for (const py of yVals) {
+          const dy = py - 0.05;
+          // Camera local coords at azimuth = 0 (flipped board is symmetric in X/Z)
+          const cx = px;
+          const cy = dy * sinP - pz * cosP;
+          const cz = dy * cosP + pz * sinP;
+          const dH = cz + Math.abs(cx) / (fillH * effTanH);
+          const dV = cz + Math.abs(cy) / (fillV * effTanV);
+          if (dH > requiredDist) requiredDist = dH;
+          if (dV > requiredDist) requiredDist = dV;
+        }
+      }
+    }
+
+    const dist = Math.min(44, Math.max(requiredDist, 13.5));
+
     let rightShift = 0;
     if (isDesktopWide) {
       const visibleWidth = 2 * dist * tanH;
       const desiredScreenOffsetRatio = panelReservePx / (2 * w);
-      rightShift = Math.min(2.6, visibleWidth * desiredScreenOffsetRatio * 0.92);
+      rightShift = Math.min(3.4, visibleWidth * desiredScreenOffsetRatio * 0.96);
     }
 
-    const forwardShift = isDesktopWide ? 0 : 0.15;
+    const forwardShift = isDesktopWide ? 0 : 0.14;
     return { dist, rightShift, forwardShift };
   }
 
@@ -1484,7 +1551,7 @@ export class XiangqiScene3D {
     this.currentPolar += (this.targetPolar - this.currentPolar) * lerpSpeed;
     this.userDistScale += (this.targetDistScale - this.userDistScale) * lerpSpeed;
 
-    const layout = this._computeCameraLayout();
+    const layout = this.cameraLayout || this.fitBoardToViewport();
     const dist = layout.dist * this.userDistScale;
 
     const desiredTargetX =

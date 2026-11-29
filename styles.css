@@ -88,17 +88,17 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: calc(16px + env(safe-area-inset-top, 0px)) 24px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(12px + env(safe-area-inset-bottom, 0px));
 }
 
 .glass-dock {
   pointer-events: auto;
-  width: 296px;
+  width: clamp(296px, 25.5vw, 368px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px;
-  border-radius: 20px;
+  gap: 15px;
+  padding: 20px;
+  border-radius: 22px;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow:
@@ -150,7 +150,7 @@ button:focus-visible {
 .brand h1 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--text);
@@ -280,7 +280,7 @@ button:focus-visible {
 
 .status-text strong {
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
@@ -289,7 +289,7 @@ button:focus-visible {
 }
 
 .status-text span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -404,10 +404,10 @@ button:focus-visible {
 }
 
 .segmented button {
-  padding: 7px 6px;
+  padding: 9px 8px;
   border-radius: 8px;
   font-family: var(--serif);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
@@ -429,11 +429,15 @@ button:focus-visible {
   cursor: wait;
 }
 
-/* Action Buttons (2x2 Grid on Desktop) */
+/* Action Buttons (2-Column Grid on Desktop) */
 .actions-dock {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
+}
+
+.actions-dock .glass-btn-gold {
+  grid-column: 1 / -1;
 }
 
 .glass-btn {
@@ -441,9 +445,9 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--glass-card);
   border: 1px solid var(--glass-border);
   color: var(--text);
@@ -458,9 +462,30 @@ button:focus-visible {
   display: none;
 }
 
+.lock-btn .icon-unlocked {
+  display: none;
+}
+
+.lock-btn.locked {
+  border-color: rgba(232, 188, 94, 0.34);
+  background: rgba(232, 188, 94, 0.08);
+  color: #F4DFAD;
+}
+
+.lock-btn.locked kbd {
+  color: rgba(232, 188, 94, 0.85);
+  border-color: rgba(232, 188, 94, 0.3);
+}
+
+.lock-btn:not(.locked) {
+  border-color: rgba(120, 200, 160, 0.38);
+  background: rgba(120, 200, 160, 0.10);
+  color: #C9F0DA;
+}
+
 .glass-btn span {
   font-family: var(--serif);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -656,7 +681,7 @@ button:focus-visible {
     flex-direction: column;
     justify-content: space-between;
     align-items: center;
-    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   .glass-dock {
@@ -666,12 +691,12 @@ button:focus-visible {
   /* Top Minimal Status Bar */
   .dock-top-zone {
     pointer-events: auto;
-    width: min(560px, 100%);
+    width: min(580px, 100%);
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 8px 12px;
+    padding: 7px 11px;
     border-radius: 16px;
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
@@ -775,16 +800,20 @@ button:focus-visible {
   /* Bottom Thumb-Zone Floating Action Bar */
   .actions-dock {
     pointer-events: auto;
-    width: min(560px, 100%);
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-    padding: 8px;
+    width: min(580px, 100%);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px;
     border-radius: 18px;
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
     -webkit-backdrop-filter: blur(22px) saturate(140%);
     backdrop-filter: blur(22px) saturate(140%);
+  }
+
+  .actions-dock .glass-btn-gold {
+    grid-column: auto;
   }
 
   .settings-trigger-btn {
@@ -794,19 +823,35 @@ button:focus-visible {
   .glass-btn {
     flex-direction: column;
     gap: 3px;
-    min-height: 50px;
-    padding: 6px 4px;
+    min-height: 48px;
+    padding: 5px 2px;
     border-radius: 12px;
   }
 
   .glass-btn .btn-icon {
     display: block;
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
+  }
+
+  .lock-btn.locked .icon-locked {
+    display: block;
+  }
+
+  .lock-btn.locked .icon-unlocked {
+    display: none;
+  }
+
+  .lock-btn:not(.locked) .icon-locked {
+    display: none;
+  }
+
+  .lock-btn:not(.locked) .icon-unlocked {
+    display: block;
   }
 
   .glass-btn span {
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 500;
   }
 
