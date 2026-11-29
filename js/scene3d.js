@@ -109,43 +109,21 @@ function createTableTexture(maxAnisotropy) {
   canvas.height = size;
   const ctx = canvas.getContext("2d");
 
-  // Deep warm charcoal matte slate / dark walnut studio tabletop
-  const baseGrad = ctx.createRadialGradient(size / 2, size / 2, 40, size / 2, size / 2, size * 0.72);
-  baseGrad.addColorStop(0, "#312c27");
-  baseGrad.addColorStop(0.55, "#26221e");
-  baseGrad.addColorStop(1, "#1e1b18");
+  // Warm dark walnut wooden desk surface
+  drawWoodNoise(ctx, size, size, ["#3c2314", "#2f1b0f", "#26150c"], 260, false);
+
+  // Subtle warm studio radial falloff
+  const baseGrad = ctx.createRadialGradient(size / 2, size / 2, 60, size / 2, size / 2, size * 0.72);
+  baseGrad.addColorStop(0, "rgba(255, 224, 185, 0.08)");
+  baseGrad.addColorStop(1, "rgba(18, 9, 4, 0.24)");
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle matte mineral slate & wood grain texture
-  for (let i = 0; i < 6500; i += 1) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    const light = Math.random() > 0.5;
-    ctx.fillStyle = light ? "rgba(255, 240, 220, 0.025)" : "rgba(10, 8, 7, 0.09)";
-    ctx.fillRect(x, y, 1.5 + Math.random() * 5, 1 + Math.random() * 2.5);
-  }
-
-  for (let i = 0; i < 42; i += 1) {
-    ctx.strokeStyle = `rgba(255, 232, 200, ${0.012 + Math.random() * 0.018})`;
-    ctx.lineWidth = 1 + Math.random() * 2.5;
-    ctx.beginPath();
-    let x = Math.random() * size;
-    let y = Math.random() * size;
-    ctx.moveTo(x, y);
-    for (let s = 0; s < 5; s += 1) {
-      x += (Math.random() - 0.3) * 140;
-      y += (Math.random() - 0.5) * 90;
-      ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
-
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 8);
+  tex.wrapS = THREE.MirroredRepeatWrapping;
+  tex.wrapT = THREE.MirroredRepeatWrapping;
+  tex.repeat.set(5, 5);
   tex.anisotropy = maxAnisotropy;
   return tex;
 }
@@ -504,10 +482,10 @@ function createStudioBackdropTexture() {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
-  const grad = ctx.createRadialGradient(size * 0.44, size * 0.46, 40, size * 0.5, size * 0.5, size * 0.78);
-  grad.addColorStop(0, "#322d28");
-  grad.addColorStop(0.65, "#25211d");
-  grad.addColorStop(1, "#1a1714");
+  const grad = ctx.createRadialGradient(size * 0.5, size * 0.48, 40, size * 0.5, size * 0.5, size * 0.78);
+  grad.addColorStop(0, "#331e12");
+  grad.addColorStop(0.65, "#23140c");
+  grad.addColorStop(1, "#180e08");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
@@ -517,39 +495,36 @@ function createStudioBackdropTexture() {
 
 function createStudioEnvironment(renderer) {
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x201c19);
+  envScene.background = new THREE.Color(0x2d1e14);
 
-  // Overhead warm softbox ceiling
+  // Soft diffused ceiling (low scalar avoids white glare spots in overhead view)
   const topPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(20, 20),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff1dc).multiplyScalar(2.4), side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(24, 24),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff1dc).multiplyScalar(1.05), side: THREE.DoubleSide })
   );
-  topPanel.position.set(2, 12, 3);
+  topPanel.position.set(0, 14, 0);
   topPanel.rotation.x = Math.PI / 2;
   envScene.add(topPanel);
 
-  // Warm key softbox on front-right
   const warmSide = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 10),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffdcb0).multiplyScalar(1.9), side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(16, 12),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffdcb0).multiplyScalar(0.95), side: THREE.DoubleSide })
   );
-  warmSide.position.set(12, 6, 8);
+  warmSide.position.set(-12, 6, 8);
   warmSide.lookAt(0, 0, 0);
   envScene.add(warmSide);
 
-  // Cool rim fill strip on back-left for crisp jade/obsidian edge speculars
   const coolRim = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 8),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xb8d4ff).multiplyScalar(1.75), side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(16, 10),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe9d0).multiplyScalar(0.85), side: THREE.DoubleSide })
   );
-  coolRim.position.set(-12, 7, -10);
+  coolRim.position.set(12, 7, -8);
   coolRim.lookAt(0, 0, 0);
   envScene.add(coolRim);
 
-  // Subtle warm floor bounce
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(36, 36),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x2b241e), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3a2416), side: THREE.DoubleSide })
   );
   floor.position.set(0, -8, 0);
   floor.rotation.x = -Math.PI / 2;
@@ -576,6 +551,7 @@ export class XiangqiScene3D {
 
     this.viewMode = "3d";
     this.cameraLocked = callbacks.cameraLocked !== undefined ? Boolean(callbacks.cameraLocked) : true;
+    this.brightness = callbacks.brightness !== undefined ? Number(callbacks.brightness) : 1.05;
     this.playerSide = "w";
     this.baseAzimuth = 0;
     this.azimuthOffset = 0;
@@ -633,7 +609,8 @@ export class XiangqiScene3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.baseExposure = 1.08;
+    this.renderer.toneMappingExposure = this.baseExposure;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
@@ -653,58 +630,65 @@ export class XiangqiScene3D {
     this.envRT = createStudioEnvironment(this.renderer);
     this.scene.environment = this.envRT.texture;
     if ("environmentIntensity" in this.scene) {
-      this.scene.environmentIntensity = 0.88;
+      this.scene.environmentIntensity = 0.42;
     }
 
     // FOV 35 reduces perspective distortion and gives a crisp tabletop lens look
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.5, 160);
     this.cameraTarget = new THREE.Vector3(0, 0.05, 0);
 
-    // Balanced studio lighting — even illumination across all four corners (no dark shadow pockets)
-    const ambient = new THREE.AmbientLight(0xfff5e8, 0.62);
-    this.scene.add(ambient);
+    // Soft, uniform studio lighting — bright ambient/hemisphere base + gentle angled key (no glare hotspots)
+    this.baseIntensities = {
+      ambient: 0.78,
+      hemi: 1.08,
+      key: 0.92,
+      fill: 0.46,
+      rim: 0.34,
+    };
 
-    const hemi = new THREE.HemisphereLight(0xfff4e2, 0x453b31, 0.96);
-    this.scene.add(hemi);
+    this.ambientLight = new THREE.AmbientLight(0xfff5e8, this.baseIntensities.ambient);
+    this.scene.add(this.ambientLight);
 
-    // High-angle overhead-front DirectionalLight with wide orthographic shadow camera
-    const keyDir = new THREE.DirectionalLight(0xfff1dc, 1.55);
-    keyDir.position.set(1.4, 18.5, 4.4);
-    keyDir.target.position.set(0, 0, 0);
-    keyDir.castShadow = true;
-    keyDir.shadow.mapSize.width = 2048;
-    keyDir.shadow.mapSize.height = 2048;
-    keyDir.shadow.camera.left = -7.8;
-    keyDir.shadow.camera.right = 7.8;
-    keyDir.shadow.camera.top = 8.8;
-    keyDir.shadow.camera.bottom = -8.8;
-    keyDir.shadow.camera.near = 2;
-    keyDir.shadow.camera.far = 36;
-    keyDir.shadow.radius = 3.2;
-    keyDir.shadow.bias = -0.0003;
-    keyDir.shadow.normalBias = 0.018;
-    this.scene.add(keyDir);
-    this.scene.add(keyDir.target);
+    this.hemiLight = new THREE.HemisphereLight(0xfff4e2, 0x563c27, this.baseIntensities.hemi);
+    this.scene.add(this.hemiLight);
 
-    // Front-left fill light keeps bottom-left corner & red/black pieces crisp and evenly lit
-    const frontLeftFill = new THREE.DirectionalLight(0xfff0dd, 0.68);
-    frontLeftFill.position.set(-7.5, 9.0, 7.5);
-    this.scene.add(frontLeftFill);
+    this.keyLight = new THREE.DirectionalLight(0xfff0da, this.baseIntensities.key);
+    this.keyLight.position.set(-3.2, 16.5, 5.8);
+    this.keyLight.target.position.set(0, 0, 0);
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.width = 2048;
+    this.keyLight.shadow.mapSize.height = 2048;
+    this.keyLight.shadow.camera.left = -8.0;
+    this.keyLight.shadow.camera.right = 8.0;
+    this.keyLight.shadow.camera.top = 9.0;
+    this.keyLight.shadow.camera.bottom = -9.0;
+    this.keyLight.shadow.camera.near = 2;
+    this.keyLight.shadow.camera.far = 36;
+    this.keyLight.shadow.radius = 3.5;
+    this.keyLight.shadow.bias = -0.0003;
+    this.keyLight.shadow.normalBias = 0.018;
+    this.scene.add(this.keyLight);
+    this.scene.add(this.keyLight.target);
 
-    // Subtle cool back-right rim light to sculpt bevels without darkening corners
-    const rimLight = new THREE.DirectionalLight(0xc8deff, 0.54);
-    rimLight.position.set(6.5, 8.2, -8.5);
-    this.scene.add(rimLight);
+    this.fillLight = new THREE.DirectionalLight(0xffeed9, this.baseIntensities.fill);
+    this.fillLight.position.set(6.5, 10.5, 6.0);
+    this.scene.add(this.fillLight);
 
-    // Matte dark walnut / slate tabletop
+    this.rimLight = new THREE.DirectionalLight(0xffe6c8, this.baseIntensities.rim);
+    this.rimLight.position.set(4.0, 9.0, -8.5);
+    this.scene.add(this.rimLight);
+
+    this.setBrightness(this.brightness);
+
+    // Warm dark walnut wooden tabletop
     const tableTex = createTableTexture(this.maxAnisotropy);
     const tableGeo = new THREE.CircleGeometry(75, 72);
     const tableMat = new THREE.MeshStandardMaterial({
       map: tableTex,
-      color: 0x3b352f,
-      roughness: 0.86,
-      metalness: 0.05,
-      envMapIntensity: 0.35,
+      color: 0x5a3a24,
+      roughness: 0.78,
+      metalness: 0.02,
+      envMapIntensity: 0.25,
     });
     const table = new THREE.Mesh(tableGeo, tableMat);
     table.rotation.x = -Math.PI / 2;
@@ -724,18 +708,19 @@ export class XiangqiScene3D {
     this.boardTopTex = createBoardTexture(false, this.maxAnisotropy);
     this.boardSideMat = new THREE.MeshPhysicalMaterial({
       color: 0x8f5626,
-      roughness: 0.42,
-      metalness: 0.02,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.24,
+      roughness: 0.58,
+      metalness: 0.0,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.55,
+      envMapIntensity: 0.32,
     });
     this.boardTopMat = new THREE.MeshPhysicalMaterial({
       map: this.boardTopTex,
-      roughness: 0.36,
-      metalness: 0.02,
-      clearcoat: 0.4,
-      clearcoatRoughness: 0.22,
-      envMapIntensity: 0.85,
+      roughness: 0.68,
+      metalness: 0.0,
+      clearcoat: 0.05,
+      clearcoatRoughness: 0.62,
+      envMapIntensity: 0.28,
     });
     const slabGeo = new THREE.BoxGeometry(slabW, BOARD_THICKNESS, slabD);
     const slabMats = [
@@ -831,26 +816,26 @@ export class XiangqiScene3D {
     this.pieceTopGeo = new THREE.CircleGeometry(PIECE_RADIUS * 0.815, 64);
     this.pieceTopGeo.rotateX(-Math.PI / 2);
 
-    // Red: Warm Ivory White Jade with high clearcoat
+    // Red: Matte-satin Ivory Jade (soft sheen, zero harsh glare)
     this.redBodyMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf4ead7,
-      roughness: 0.22,
-      metalness: 0.02,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.14,
-      reflectivity: 0.72,
-      envMapIntensity: 1.05,
+      color: 0xf2e7d2,
+      roughness: 0.58,
+      metalness: 0.0,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.58,
+      reflectivity: 0.16,
+      envMapIntensity: 0.3,
     });
 
-    // Black: Deep Obsidian / Ink-Jade with high clearcoat
+    // Black: Matte-satin Obsidian / Ink-Jade (soft sheen, zero harsh glare)
     this.blackBodyMat = new THREE.MeshPhysicalMaterial({
-      color: 0x191c22,
-      roughness: 0.18,
-      metalness: 0.08,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.11,
-      reflectivity: 0.88,
-      envMapIntensity: 1.3,
+      color: 0x1e2128,
+      roughness: 0.52,
+      metalness: 0.0,
+      clearcoat: 0.10,
+      clearcoatRoughness: 0.54,
+      reflectivity: 0.18,
+      envMapIntensity: 0.34,
     });
 
     this.piecesGroup = new THREE.Group();
@@ -943,17 +928,16 @@ export class XiangqiScene3D {
     if (this.pieceTopMaterials.has(piece)) {
       return this.pieceTopMaterials.get(piece);
     }
-    const isRed = piece === piece.toUpperCase();
     const tex = createPieceTopTexture(piece, this.maxAnisotropy);
     this.pieceTopTextures.set(piece, tex);
+    // Anti-glare matte porcelain/jade top so top-down view never shows white specular washout
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex,
-      roughness: isRed ? 0.24 : 0.20,
-      metalness: isRed ? 0.02 : 0.08,
-      clearcoat: isRed ? 0.8 : 0.85,
-      clearcoatRoughness: isRed ? 0.14 : 0.11,
-      reflectivity: isRed ? 0.72 : 0.88,
-      envMapIntensity: isRed ? 1.05 : 1.25,
+      roughness: 0.72,
+      metalness: 0.0,
+      clearcoat: 0.0,
+      reflectivity: 0.12,
+      envMapIntensity: 0.22,
     });
     this.pieceTopMaterials.set(piece, mat);
     return mat;
@@ -1030,6 +1014,20 @@ export class XiangqiScene3D {
 
   isCameraLocked() {
     return this.cameraLocked;
+  }
+
+  setBrightness(scale) {
+    const clamped = Math.max(0.55, Math.min(1.6, Number(scale) || 1.0));
+    this.brightness = clamped;
+    if (!this.baseIntensities) return;
+    if (this.ambientLight) this.ambientLight.intensity = this.baseIntensities.ambient * clamped;
+    if (this.hemiLight) this.hemiLight.intensity = this.baseIntensities.hemi * clamped;
+    if (this.keyLight) this.keyLight.intensity = this.baseIntensities.key * clamped;
+    if (this.fillLight) this.fillLight.intensity = this.baseIntensities.fill * clamped;
+    if (this.rimLight) this.rimLight.intensity = this.baseIntensities.rim * clamped;
+    if (this.renderer) {
+      this.renderer.toneMappingExposure = this.baseExposure * (0.85 + 0.15 * clamped);
+    }
   }
 
   syncBoard(board, options = {}) {
@@ -1480,24 +1478,21 @@ export class XiangqiScene3D {
     const w = this.viewportWidth || 1280;
     const h = this.viewportHeight || 800;
     const aspect = w / h;
-    const isDesktopWide = w > 960;
+    const isDesktopWide = window.innerWidth > 960;
     const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const tanH = tanV * Math.max(aspect, 0.35);
 
-    // Desktop: reserve right panel (~25-28% width) so board fills left 72-75% area generously
-    const dockWidth = isDesktopWide ? Math.min(368, Math.max(296, w * 0.255)) : 0;
-    const panelReservePx = isDesktopWide ? dockWidth + 28 : 0;
-
-    // Available canvas region for the board
-    const availW = isDesktopWide ? Math.max(320, w - panelReservePx - 24) : Math.max(240, w - 12);
-    const availH = isDesktopWide ? Math.max(320, h - 20) : Math.max(260, h - 148);
+    // On desktop, .stage-3d already lives in the left ~72% column, so use the full stage-3d bounds
+    // On mobile, reserve top status bar and bottom thumb action bar clearance
+    const availW = isDesktopWide ? Math.max(320, w - 24) : Math.max(240, w - 10);
+    const availH = isDesktopWide ? Math.max(320, h - 20) : Math.max(240, h - 150);
 
     const effTanH = tanH * (availW / w);
     const effTanV = tanV * (availH / h);
 
     // Fill 87%-94% of available canvas without clipping any outer frame corner
-    const fillH = isDesktopWide ? 0.89 : 0.94;
-    const fillV = isDesktopWide ? 0.90 : 0.91;
+    const fillH = isDesktopWide ? 0.88 : 0.94;
+    const fillV = isDesktopWide ? 0.89 : 0.91;
 
     const polar = Math.max(0.035, Math.min(1.06, this.targetPolar));
     const sinP = Math.sin(polar);
@@ -1513,7 +1508,6 @@ export class XiangqiScene3D {
       for (const pz of [-halfD, halfD]) {
         for (const py of yVals) {
           const dy = py - 0.05;
-          // Camera local coords at azimuth = 0 (flipped board is symmetric in X/Z)
           const cx = px;
           const cy = dy * sinP - pz * cosP;
           const cz = dy * cosP + pz * sinP;
@@ -1526,14 +1520,7 @@ export class XiangqiScene3D {
     }
 
     const dist = Math.min(44, Math.max(requiredDist, 13.5));
-
-    let rightShift = 0;
-    if (isDesktopWide) {
-      const visibleWidth = 2 * dist * tanH;
-      const desiredScreenOffsetRatio = panelReservePx / (2 * w);
-      rightShift = Math.min(3.4, visibleWidth * desiredScreenOffsetRatio * 0.96);
-    }
-
+    const rightShift = 0;
     const forwardShift = isDesktopWide ? 0 : 0.14;
     return { dist, rightShift, forwardShift };
   }

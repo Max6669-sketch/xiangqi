@@ -1,6 +1,6 @@
 "use strict";
 
-const CORE_CACHE = "yijing-shell-v2";
+const CORE_CACHE = "yijing-shell-v3";
 const ENGINE_CACHE = "yijing-engine-v1";
 
 const CORE_ASSETS = [

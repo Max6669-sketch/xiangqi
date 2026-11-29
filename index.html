@@ -15,46 +15,52 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="stage-3d" id="stage3d" aria-label="3D 实木中国象棋对弈桌面"></div>
+  <div class="workspace">
+    <main class="stage-column">
+      <div class="stage-3d" id="stage3d" aria-label="3D 实木中国象棋对弈桌面"></div>
+    </main>
 
-  <div class="hud-overlay">
-    <aside class="glass-dock" aria-label="对弈控制面板">
+    <aside class="side-dock" aria-label="对弈控制面板">
       <div class="dock-top-zone">
-        <div class="dock-header">
+        <header class="dock-header">
           <div class="brand">
             <div class="brand-seal" aria-hidden="true"><span>弈</span></div>
-            <h1>弈境</h1>
+            <div class="brand-copy">
+              <div class="brand-title-row">
+                <h1>弈境</h1>
+                <span class="brand-divider" aria-hidden="true">|</span>
+                <span class="brand-sub">PIKAFISH 3D</span>
+              </div>
+              <div class="round-badge">第 <strong id="roundCount">0</strong> 回合</div>
+            </div>
           </div>
-          <div class="header-right">
-            <div class="round-badge">第 <strong id="roundCount">0</strong> 回合</div>
-            <button class="icon-pill-btn" id="muteButton" type="button" aria-label="切换音效" aria-pressed="false" title="音效开关 (M)">
-              <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-              </svg>
-              <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                <line x1="23" y1="9" x2="17" y2="15"></line>
-                <line x1="17" y1="9" x2="23" y2="15"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
+          <button class="icon-pill-btn" id="muteButton" type="button" aria-label="切换音效" aria-pressed="false" title="音效开关 (M)">
+            <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+        </header>
 
-        <div class="status-eval-card" id="statusCard" data-mode="thinking">
+        <section class="status-eval-card" id="statusCard" data-mode="thinking">
           <div class="status-row">
-            <div class="status-mark" id="statusMark">载</div>
+            <span class="status-dot" id="statusDot" aria-hidden="true"></span>
             <div class="status-text">
               <strong id="statusTitle">棋局准备中…</strong>
-              <span id="statusSubtitle">请稍候</span>
+              <span id="statusSubtitle">正在加载皮卡鱼 NNUE</span>
             </div>
             <div class="thinking-dots" id="thinkingDots" aria-hidden="true"><i></i><i></i><i></i></div>
           </div>
 
           <div class="eval-section">
             <div class="eval-head">
-              <span id="evalLabel">你的胜率</span>
+              <span id="evalLabel">胜率</span>
               <strong id="evalPercent">50.0%</strong>
             </div>
             <div class="eval-track">
@@ -62,42 +68,42 @@
               <i class="eval-mid" aria-hidden="true"></i>
             </div>
           </div>
-        </div>
+
+          <div class="engine-line">
+            <span class="engine-dot" id="engineDot" aria-hidden="true"></span>
+            <span id="engineStatusText">皮卡鱼 · 正在初始化</span>
+          </div>
+        </section>
       </div>
 
-      <div class="settings-backdrop" id="settingsBackdrop" aria-hidden="true"></div>
-
-      <div class="settings-drawer" id="settingsDrawer" role="dialog" aria-label="对弈设置">
-        <div class="drawer-head">
-          <span class="drawer-handle" aria-hidden="true"></span>
-          <div class="drawer-title-row">
-            <h2>对弈设置</h2>
-            <button class="drawer-close" id="closeSettingsButton" type="button" aria-label="关闭设置">完成</button>
+      <div id="desktopConfigSlot">
+        <div class="config-panel" id="configPanel">
+          <div class="segmented mode-seg" id="modeSwitch" role="tablist" aria-label="对弈模式">
+            <button type="button" data-mode="human" role="tab" aria-selected="true" class="active">人机对弈</button>
+            <button type="button" data-mode="endgame" role="tab" aria-selected="false">残局闯关</button>
           </div>
-        </div>
 
-        <div class="switch-row">
-          <div class="setting-block">
-            <span class="setting-label">难度</span>
-            <div class="segmented" id="difficultySwitch" role="tablist" aria-label="对弈难度">
-              <button type="button" data-difficulty="novice" role="tab" aria-selected="false">新手</button>
-              <button type="button" data-difficulty="master" role="tab" aria-selected="true" class="active">大师</button>
-              <button type="button" data-difficulty="unbeatable" role="tab" aria-selected="false">无敌</button>
+          <div class="endgame-bar" id="endgameBar" hidden>
+            <button class="endgame-nav" id="prevEndgameButton" type="button" aria-label="上一关">‹</button>
+            <div class="endgame-info">
+              <strong id="endgameTitle">第 1/5 关 · 铁门栓</strong>
+              <span id="endgameHint">红先胜 · 四步绝杀</span>
             </div>
+            <button class="endgame-nav" id="nextEndgameButton" type="button" aria-label="下一关">›</button>
           </div>
 
-          <div class="setting-block">
-            <span class="setting-label">执子</span>
-            <div class="segmented side-seg" id="sideSwitch" role="tablist" aria-label="执子选择">
-              <button type="button" data-side="w" role="tab" aria-selected="true" class="active">执红</button>
-              <button type="button" data-side="b" role="tab" aria-selected="false">执黑</button>
-            </div>
+          <div class="segmented" id="difficultySwitch" role="tablist" aria-label="对弈难度">
+            <button type="button" data-difficulty="novice" role="tab" aria-selected="false">新手</button>
+            <button type="button" data-difficulty="master" role="tab" aria-selected="true" class="active">大师</button>
+            <button type="button" data-difficulty="unbeatable" role="tab" aria-selected="false">无敌</button>
           </div>
 
-          <div class="drawer-sound-row">
-            <span class="setting-label">落子音效</span>
-            <button class="glass-btn drawer-mute-btn" id="drawerMuteButton" type="button">
-              <span id="drawerMuteText">已开启</span>
+          <div class="segmented side-seg" id="sideSwitch" role="tablist" aria-label="执子选择">
+            <button type="button" data-side="w" role="tab" aria-selected="true" class="active">
+              <i class="side-dot red" aria-hidden="true"></i><span>执红 (你先走)</span>
+            </button>
+            <button type="button" data-side="b" role="tab" aria-selected="false">
+              <i class="side-dot black" aria-hidden="true"></i><span>执黑 (AI先走)</span>
             </button>
           </div>
         </div>
@@ -121,19 +127,6 @@
           </svg>
           <span id="viewLabel">纯俯视</span>
           <kbd>V</kbd>
-        </button>
-
-        <button class="glass-btn lock-btn locked" id="lockViewButton" type="button" aria-pressed="true">
-          <svg class="btn-icon icon-locked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-          <svg class="btn-icon icon-unlocked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
-          </svg>
-          <span id="lockViewLabel">已锁定</span>
-          <kbd>L</kbd>
         </button>
 
         <button class="glass-btn" id="undoButton" type="button">
@@ -162,6 +155,65 @@
           <span>设置</span>
         </button>
       </div>
+
+      <div class="settings-backdrop" id="settingsBackdrop" aria-hidden="true"></div>
+
+      <section class="settings-drawer" id="settingsDrawer" role="region" aria-label="设置">
+        <div class="drawer-head">
+          <span class="drawer-handle" aria-hidden="true"></span>
+          <div class="drawer-title-row">
+            <button class="settings-collapse-btn" id="settingsCollapseButton" type="button" aria-expanded="true">
+              <span class="settings-title-label">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span>设置</span>
+              </span>
+              <span class="chevron" aria-hidden="true">⌃</span>
+            </button>
+            <button class="drawer-close" id="closeSettingsButton" type="button" aria-label="关闭设置">完成</button>
+          </div>
+        </div>
+
+        <div class="settings-body" id="settingsBody">
+          <div id="mobileConfigSlot"></div>
+
+          <div class="settings-grid">
+            <label class="setting-tile setting-slider" for="volumeSlider">
+              <div class="setting-tile-head">
+                <span>音量调节</span>
+                <strong id="volumeValue">75%</strong>
+              </div>
+              <input id="volumeSlider" type="range" min="0" max="100" step="1" value="75">
+            </label>
+
+            <label class="setting-tile setting-slider" for="brightnessSlider">
+              <div class="setting-tile-head">
+                <span>3D 亮度</span>
+                <strong id="brightnessValue">105%</strong>
+              </div>
+              <input id="brightnessSlider" type="range" min="60" max="150" step="1" value="105">
+            </label>
+
+            <label class="setting-tile setting-toggle" for="moveHintsToggle">
+              <span>走法提示</span>
+              <span class="switch-control">
+                <input id="moveHintsToggle" type="checkbox" checked>
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="setting-tile setting-toggle" for="lockViewToggle">
+              <span>锁定视角</span>
+              <span class="switch-control">
+                <input id="lockViewToggle" type="checkbox" checked>
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+          </div>
+        </div>
+      </section>
     </aside>
   </div>
 
@@ -174,7 +226,7 @@
       <h2 id="resultTitle">绝杀</h2>
       <p id="resultSubtitle">妙手绝杀，大获全胜。</p>
       <div class="result-stats">
-        <div><span>难度</span><strong id="resultDifficulty">大师</strong></div>
+        <div><span>模式/难度</span><strong id="resultDifficulty">大师</strong></div>
         <div><span>回合</span><strong id="resultRounds">0 回合</strong></div>
       </div>
       <button class="glass-btn glass-btn-primary btn-wide" id="resultRestart" type="button">再来一局</button>

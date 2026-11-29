@@ -11,11 +11,39 @@ const DIFFICULTY = {
   unbeatable: { label: "无敌", movetime: 2000 },
 };
 
+const ENDGAME_PUZZLES = [
+  {
+    name: "铁门栓",
+    hint: "红先胜 · 四步绝杀",
+    fen: "3ak1b2/4a4/4b4/9/4P4/9/9/4C4/3R5/4K4 w - - 0 1",
+  },
+  {
+    name: "马后炮",
+    hint: "红先胜 · 巧借帅力",
+    fen: "4k4/4a4/9/9/9/5N3/9/3C5/9/4K4 w - - 0 1",
+  },
+  {
+    name: "双马饮泉",
+    hint: "红先胜 · 连环马杀",
+    fen: "3k5/4a4/4b4/9/4N4/5N3/9/9/9/4K4 w - - 0 1",
+  },
+  {
+    name: "白马现蹄",
+    hint: "红先胜 · 弃车巧杀",
+    fen: "4k4/4a4/3a5/9/9/9/9/4B4/3R5/3NK4 w - - 0 1",
+  },
+  {
+    name: "车炮兵巧胜",
+    hint: "红先胜 · 穿心入局",
+    fen: "3ak4/4a4/4b4/3PP4/9/9/9/3C5/4R4/4K4 w - - 0 1",
+  },
+];
+
 const MAX_HINTS_PER_GAME = 3;
 const HINT_MOVETIME_MS = 1000;
 const MOVE_ANIM_LANDING_MS = 230;
 const ENGINE_WORKER_PATH = "./engine/pikafish.worker.js";
-const MUTE_STORAGE_KEY = "yijing_muted";
+const PREFS_STORAGE_KEY = "yijing_prefs_v2";
 
 let engineWorker = null;
 let engineReadyPromise = null;
@@ -29,17 +57,44 @@ function registerServiceWorker() {
   });
 }
 
-function readMutedPref() {
+function readPrefs() {
+  const defaults = {
+    muted: false,
+    volume: 0.75,
+    brightness: 1.05,
+    showMoveHints: true,
+    cameraLocked: true,
+  };
   try {
-    return window.localStorage.getItem(MUTE_STORAGE_KEY) === "1";
+    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      muted: Boolean(parsed.muted),
+      volume: Number.isFinite(parsed.volume) ? Math.max(0, Math.min(1, parsed.volume)) : defaults.volume,
+      brightness: Number.isFinite(parsed.brightness)
+        ? Math.max(0.6, Math.min(1.5, parsed.brightness))
+        : defaults.brightness,
+      showMoveHints: parsed.showMoveHints !== undefined ? Boolean(parsed.showMoveHints) : defaults.showMoveHints,
+      cameraLocked: parsed.cameraLocked !== undefined ? Boolean(parsed.cameraLocked) : defaults.cameraLocked,
+    };
   } catch (_) {
-    return false;
+    return defaults;
   }
 }
 
-function writeMutedPref(muted) {
+function writePrefs() {
   try {
-    window.localStorage.setItem(MUTE_STORAGE_KEY, muted ? "1" : "0");
+    window.localStorage.setItem(
+      PREFS_STORAGE_KEY,
+      JSON.stringify({
+        muted: state.muted,
+        volume: state.volume,
+        brightness: state.brightness,
+        showMoveHints: state.showMoveHints,
+        cameraLocked: state.cameraLocked,
+      })
+    );
   } catch (_) {}
 }
 
@@ -155,27 +210,39 @@ const dom = {
   stage3d: document.getElementById("stage3d"),
   roundCount: document.getElementById("roundCount"),
   muteButton: document.getElementById("muteButton"),
-  drawerMuteButton: document.getElementById("drawerMuteButton"),
-  drawerMuteText: document.getElementById("drawerMuteText"),
   statusCard: document.getElementById("statusCard"),
-  statusMark: document.getElementById("statusMark"),
   statusTitle: document.getElementById("statusTitle"),
   statusSubtitle: document.getElementById("statusSubtitle"),
+  engineStatusText: document.getElementById("engineStatusText"),
   evalLabel: document.getElementById("evalLabel"),
   evalPercent: document.getElementById("evalPercent"),
   evalFill: document.getElementById("evalFill"),
+  desktopConfigSlot: document.getElementById("desktopConfigSlot"),
+  mobileConfigSlot: document.getElementById("mobileConfigSlot"),
+  configPanel: document.getElementById("configPanel"),
+  modeSwitch: document.getElementById("modeSwitch"),
+  endgameBar: document.getElementById("endgameBar"),
+  endgameTitle: document.getElementById("endgameTitle"),
+  endgameHint: document.getElementById("endgameHint"),
+  prevEndgameButton: document.getElementById("prevEndgameButton"),
+  nextEndgameButton: document.getElementById("nextEndgameButton"),
   difficultySwitch: document.getElementById("difficultySwitch"),
   sideSwitch: document.getElementById("sideSwitch"),
   settingsButton: document.getElementById("settingsButton"),
   settingsDrawer: document.getElementById("settingsDrawer"),
   settingsBackdrop: document.getElementById("settingsBackdrop"),
+  settingsCollapseButton: document.getElementById("settingsCollapseButton"),
   closeSettingsButton: document.getElementById("closeSettingsButton"),
+  volumeSlider: document.getElementById("volumeSlider"),
+  volumeValue: document.getElementById("volumeValue"),
+  brightnessSlider: document.getElementById("brightnessSlider"),
+  brightnessValue: document.getElementById("brightnessValue"),
+  moveHintsToggle: document.getElementById("moveHintsToggle"),
+  lockViewToggle: document.getElementById("lockViewToggle"),
   hintButton: document.getElementById("hintButton"),
   hintLabel: document.getElementById("hintLabel"),
   viewButton: document.getElementById("viewButton"),
   viewLabel: document.getElementById("viewLabel"),
-  lockViewButton: document.getElementById("lockViewButton"),
-  lockViewLabel: document.getElementById("lockViewLabel"),
   undoButton: document.getElementById("undoButton"),
   restartButton: document.getElementById("restartButton"),
   toast: document.getElementById("toast"),
@@ -189,10 +256,15 @@ const dom = {
   resultRestart: document.getElementById("resultRestart"),
 };
 
+const initialPrefs = readPrefs();
+
 const state = {
   board: [],
   turn: RED,
   history: [],
+  mode: "human",
+  endgameIndex: 0,
+  initialFen: INITIAL_FEN,
   playerSide: RED,
   selected: null,
   legal: [],
@@ -203,8 +275,12 @@ const state = {
   hintsLeft: MAX_HINTS_PER_GAME,
   activeHint: null,
   viewMode: "3d",
-  cameraLocked: true,
-  muted: readMutedPref(),
+  muted: initialPrefs.muted,
+  volume: initialPrefs.volume,
+  brightness: initialPrefs.brightness,
+  showMoveHints: initialPrefs.showMoveHints,
+  cameraLocked: initialPrefs.cameraLocked,
+  desktopSettingsCollapsed: false,
   settingsOpen: false,
   gameOver: false,
   inCheck: false,
@@ -222,15 +298,34 @@ let audioContext = null;
 let toastTimer = 0;
 let aiAbortController = null;
 let hintAbortController = null;
+let mobileMediaQuery = null;
+
+function syncConfigPlacement() {
+  const isMobile = window.innerWidth <= 960;
+  const targetSlot = isMobile ? dom.mobileConfigSlot : dom.desktopConfigSlot;
+  if (dom.configPanel && targetSlot && dom.configPanel.parentElement !== targetSlot) {
+    targetSlot.appendChild(dom.configPanel);
+  }
+  if (!isMobile && state.settingsOpen) {
+    setSettingsOpen(false);
+  }
+}
 
 function init() {
   registerServiceWorker();
+  syncConfigPlacement();
+  if (typeof window.matchMedia === "function") {
+    mobileMediaQuery = window.matchMedia("(max-width: 960px)");
+    mobileMediaQuery.addEventListener("change", syncConfigPlacement);
+  }
   scene3d = new XiangqiScene3D(dom.stage3d, {
     cameraLocked: state.cameraLocked,
+    brightness: state.brightness,
     onSquareClick: handleSquare,
     onInteract: ensureAudio,
   });
   bindEvents();
+  syncSettingsUi();
   resetGame(false);
   loadEngineStatus();
 }
@@ -264,7 +359,7 @@ function syncScene(options = {}) {
   const checkedKing = state.inCheck ? R.findKing(state.board, state.turn) : null;
   scene3d.setMarkers({
     selected: state.selected,
-    legal: state.legal,
+    legal: state.showMoveHints ? state.legal : [],
     lastMove: state.lastMove,
     inCheckKing: checkedKing,
     board: state.board,
@@ -278,16 +373,38 @@ function setSettingsOpen(open) {
   dom.settingsButton.setAttribute("aria-expanded", state.settingsOpen ? "true" : "false");
 }
 
-function updateMuteUi() {
-  dom.muteButton.classList.toggle("muted", state.muted);
-  dom.muteButton.setAttribute("aria-pressed", state.muted ? "true" : "false");
-  dom.drawerMuteText.textContent = state.muted ? "已静音" : "已开启";
+function toggleDesktopSettingsCollapse() {
+  if (window.innerWidth <= 960) return;
+  state.desktopSettingsCollapsed = !state.desktopSettingsCollapsed;
+  dom.settingsDrawer.classList.toggle("collapsed", state.desktopSettingsCollapsed);
+  dom.settingsCollapseButton.setAttribute("aria-expanded", state.desktopSettingsCollapsed ? "false" : "true");
+}
+
+function syncSettingsUi() {
+  const effectiveVolume = state.muted ? 0 : Math.round(state.volume * 100);
+  dom.volumeSlider.value = String(effectiveVolume);
+  dom.volumeValue.textContent = `${effectiveVolume}%`;
+
+  const brightnessPct = Math.round(state.brightness * 100);
+  dom.brightnessSlider.value = String(brightnessPct);
+  dom.brightnessValue.textContent = `${brightnessPct}%`;
+
+  dom.moveHintsToggle.checked = state.showMoveHints;
+  dom.lockViewToggle.checked = state.cameraLocked;
+
+  dom.muteButton.classList.toggle("muted", state.muted || state.volume <= 0);
+  dom.muteButton.setAttribute("aria-pressed", state.muted || state.volume <= 0 ? "true" : "false");
 }
 
 function toggleMute() {
-  state.muted = !state.muted;
-  writeMutedPref(state.muted);
-  updateMuteUi();
+  if (state.muted) {
+    state.muted = false;
+    if (state.volume <= 0) state.volume = 0.75;
+  } else {
+    state.muted = true;
+  }
+  writePrefs();
+  syncSettingsUi();
   if (!state.muted) {
     ensureAudio();
     playSelect();
@@ -307,7 +424,7 @@ function updateEval() {
   }
 
   const shownProbability = playerIsRed ? redProbability : 1 - redProbability;
-  dom.evalLabel.textContent = "你的胜率";
+  dom.evalLabel.textContent = "胜率";
   dom.evalFill.classList.toggle("player-black", !playerIsRed);
   dom.evalPercent.textContent = `${(shownProbability * 100).toFixed(1)}%`;
   dom.evalFill.style.width = `${(shownProbability * 100).toFixed(4)}%`;
@@ -315,69 +432,80 @@ function updateEval() {
 
 function updateStatus() {
   let mode = "idle";
-  let mark = "弈";
-  let title = "轮到你落子";
-  let subtitle = state.playerSide === RED ? "执红先行" : "执黑应战";
+  let title = state.playerSide === RED ? "轮到你落子 (执红先行)" : "轮到你落子 (执黑应战)";
+  let subtitle = state.mode === "endgame" ? ENDGAME_PUZZLES[state.endgameIndex].name : "人机对弈";
+  let engineLine = "皮卡鱼 · 正在就绪";
 
   if (state.engineError) {
     mode = "error";
-    mark = "!";
     title = "棋局推演中断";
     subtitle = state.history.some((entry) => entry.side === state.playerSide)
       ? "可悔棋后继续"
       : "请点击重开";
+    engineLine = "皮卡鱼 · 连接异常";
   } else if (state.engineLoading) {
     mode = "thinking";
-    mark = "载";
     title = state.engineLoadPercent > 0 ? `棋局准备中… ${state.engineLoadPercent}%` : "棋局准备中…";
-    subtitle = "正在铺陈棋盘";
+    subtitle = "正在铺陈棋盘与 NNUE 权重";
+    engineLine = state.engineLoadPercent > 0 ? `皮卡鱼 · 加载中 ${state.engineLoadPercent}%` : "皮卡鱼 · 加载中";
   } else if (state.gameOver && state.result) {
     mode = "over";
-    mark = state.result.seal;
-    title = state.result.title;
-    subtitle = state.result.kicker;
+    title = `${state.result.kicker} · ${state.result.title}`;
+    subtitle = state.result.subtitle;
+    engineLine = "皮卡鱼 · 对局结束";
   } else if (state.hintThinking) {
     mode = "thinking";
-    mark = "谋";
     title = "大师推演中…";
-    subtitle = "正在为您寻觅佳着";
+    subtitle = "正在寻觅佳着";
+    engineLine = "皮卡鱼 · 深度推演中";
   } else if (state.thinking) {
     mode = "thinking";
-    mark = "算";
     title = "对手思考中…";
     subtitle = "静候落子";
+    engineLine = "皮卡鱼 · 思考中";
   } else if (state.inCheck) {
     mode = "check";
-    mark = "将";
-    title = "将军！";
-    subtitle = "请及时应将";
+    title = "将军！请及时应将";
+    subtitle = "帅/将受到攻击";
+    engineLine = "皮卡鱼 · 正在就绪";
   }
 
   dom.statusCard.dataset.mode = mode;
-  dom.statusMark.textContent = mark;
   dom.statusTitle.textContent = title;
   dom.statusSubtitle.textContent = subtitle;
+  dom.engineStatusText.textContent = engineLine;
 }
 
 function updatePanel() {
   const rounds = state.history.filter((entry) => entry.side === state.playerSide).length;
   const hasPlayerMove = state.history.some((entry) => entry.side === state.playerSide);
   const busy = state.thinking || state.hintThinking;
+  const isEndgame = state.mode === "endgame";
 
   dom.roundCount.textContent = String(rounds);
   dom.undoButton.disabled = busy || !hasPlayerMove;
   dom.hintButton.disabled = !canRequestHint();
   dom.hintLabel.textContent = `指点 (${state.hintsLeft}/${MAX_HINTS_PER_GAME})`;
-  dom.viewLabel.textContent = state.viewMode === "top" ? "3D 视角" : "纯俯视";
-  dom.lockViewButton.classList.toggle("locked", state.cameraLocked);
-  dom.lockViewButton.setAttribute("aria-pressed", state.cameraLocked ? "true" : "false");
-  dom.lockViewLabel.textContent = state.cameraLocked ? "已锁定" : "自由视角";
+  dom.viewLabel.textContent = state.viewMode === "top" ? "3D视角" : "纯俯视";
 
+  dom.endgameBar.hidden = !isEndgame;
+  if (isEndgame) {
+    const puzzle = ENDGAME_PUZZLES[state.endgameIndex];
+    dom.endgameTitle.textContent = `第 ${state.endgameIndex + 1}/${ENDGAME_PUZZLES.length} 关 · ${puzzle.name}`;
+    dom.endgameHint.textContent = puzzle.hint;
+  }
+
+  for (const button of dom.modeSwitch.querySelectorAll("button")) {
+    const active = button.dataset.mode === state.mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+    button.disabled = busy;
+  }
   for (const button of dom.sideSwitch.querySelectorAll("button")) {
     const active = button.dataset.side === state.playerSide;
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", active ? "true" : "false");
-    button.disabled = busy;
+    button.disabled = busy || isEndgame;
   }
   for (const button of dom.difficultySwitch.querySelectorAll("button")) {
     const active = button.dataset.difficulty === state.difficulty;
@@ -386,7 +514,7 @@ function updatePanel() {
     button.disabled = busy;
   }
 
-  updateMuteUi();
+  syncSettingsUi();
   updateEval();
   updateStatus();
 }
@@ -410,9 +538,16 @@ function abortPendingRequests() {
 function resetGame(showMessage = true) {
   abortPendingRequests();
   state.epoch += 1;
-  const parsed = R.parseFen(INITIAL_FEN);
+  if (state.mode === "endgame") {
+    state.playerSide = RED;
+    state.initialFen = ENDGAME_PUZZLES[state.endgameIndex].fen;
+  } else {
+    state.initialFen = INITIAL_FEN;
+  }
+
+  const parsed = R.parseFen(state.initialFen);
   state.board = parsed.board;
-  state.turn = RED;
+  state.turn = parsed.turn;
   state.history = [];
   state.selected = null;
   state.legal = [];
@@ -421,7 +556,7 @@ function resetGame(showMessage = true) {
   state.hintThinking = false;
   state.hintsLeft = MAX_HINTS_PER_GAME;
   state.gameOver = false;
-  state.inCheck = false;
+  state.inCheck = R.isKingInCheck(state.board, state.turn);
   state.result = null;
   state.evalCp = null;
   state.mate = null;
@@ -432,17 +567,37 @@ function resetGame(showMessage = true) {
 
   renderAll({ instant: true });
 
-  if (state.playerSide === BLACK && !state.engineLoading) {
+  if (state.turn !== state.playerSide && !state.engineLoading) {
     state.thinking = true;
     updatePanel();
     requestAiMove();
   }
   if (showMessage) {
-    showToast(state.playerSide === RED ? "新开一局，你执红先行。" : "新开一局，你执黑后行。");
+    if (state.mode === "endgame") {
+      const puzzle = ENDGAME_PUZZLES[state.endgameIndex];
+      showToast(`残局第 ${state.endgameIndex + 1} 关：${puzzle.name}`);
+    } else {
+      showToast(state.playerSide === RED ? "新开一局，你执红先行。" : "新开一局，你执黑后行。");
+    }
   }
 }
 
+function setMode(mode) {
+  if (!["human", "endgame"].includes(mode) || mode === state.mode) return;
+  if (state.thinking || state.hintThinking) return;
+  state.mode = mode;
+  resetGame(true);
+}
+
+function stepEndgame(delta) {
+  if (state.mode !== "endgame" || state.thinking || state.hintThinking) return;
+  const total = ENDGAME_PUZZLES.length;
+  state.endgameIndex = (state.endgameIndex + delta + total) % total;
+  resetGame(true);
+}
+
 function setPlayerSide(side) {
+  if (state.mode === "endgame") return;
   if (![RED, BLACK].includes(side) || side === state.playerSide) return;
   if (state.thinking || state.hintThinking) return;
   state.playerSide = side;
@@ -464,19 +619,27 @@ function toggleViewMode() {
   showToast(state.viewMode === "top" ? "已切换为纯俯视全局视角" : "已恢复斜 45° 3D 视角");
 }
 
-function toggleCameraLock() {
-  state.cameraLocked = !state.cameraLocked;
+function setCameraLocked(locked, notify = true) {
+  state.cameraLocked = Boolean(locked);
   if (scene3d) scene3d.setCameraLocked(state.cameraLocked);
-  updatePanel();
-  showToast(
-    state.cameraLocked
-      ? "已锁定棋盘视角，选子落子更稳固"
-      : "已切换为自由调节，可拖拽旋转或缩放视角"
-  );
+  writePrefs();
+  syncSettingsUi();
+  if (notify) {
+    showToast(
+      state.cameraLocked
+        ? "已锁定视角，落子稳固不晃动"
+        : "已解锁自由调节，可拖拽旋转或缩放视角"
+    );
+  }
+}
+
+function effectiveAudioVolume() {
+  if (state.muted) return 0;
+  return Math.max(0, Math.min(1, state.volume));
 }
 
 function ensureAudio() {
-  if (state.muted) return null;
+  if (effectiveAudioVolume() <= 0) return null;
   try {
     if (!audioContext) {
       const AudioCtor = window.AudioContext || window.webkitAudioContext;
@@ -491,12 +654,13 @@ function ensureAudio() {
 }
 
 function playWood(capture = false) {
-  if (state.muted) return;
+  const vol = effectiveAudioVolume();
+  if (vol <= 0) return;
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
   const master = ctx.createGain();
-  master.gain.value = capture ? 0.44 : 0.30;
+  master.gain.value = (capture ? 0.48 : 0.34) * vol;
   master.connect(ctx.destination);
 
   const length = Math.max(1, Math.floor(ctx.sampleRate * 0.055));
@@ -531,7 +695,8 @@ function playWood(capture = false) {
 }
 
 function playSelect() {
-  if (state.muted) return;
+  const vol = effectiveAudioVolume();
+  if (vol <= 0) return;
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -541,7 +706,7 @@ function playSelect() {
   oscillator.frequency.setValueAtTime(590, now);
   oscillator.frequency.exponentialRampToValueAtTime(430, now + 0.035);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.08, now + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.09 * vol, now + 0.004);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
   oscillator.connect(gain);
   gain.connect(ctx.destination);
@@ -550,14 +715,15 @@ function playSelect() {
 }
 
 function playCheck() {
-  if (state.muted) return;
+  const vol = effectiveAudioVolume();
+  if (vol <= 0) return;
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
 
   const tones = [
-    { delay: 0.04, freq: 784, dur: 0.22, peak: 0.14 },
-    { delay: 0.15, freq: 1046.5, dur: 0.28, peak: 0.12 },
+    { delay: 0.04, freq: 784, dur: 0.22, peak: 0.16 * vol },
+    { delay: 0.15, freq: 1046.5, dur: 0.28, peak: 0.14 * vol },
   ];
 
   for (const tone of tones) {
@@ -693,7 +859,7 @@ function makePlayerMove(from, to) {
   window.setTimeout(() => {
     if (epoch !== state.epoch || state.gameOver || state.turn !== aiSide) return;
     requestAiMove();
-  }, 300);
+  }, 280);
 }
 
 function applyEngineMove(aiSide, data) {
@@ -846,7 +1012,10 @@ function finishGame(winner, reason) {
   clearActiveHint();
 
   const rounds = state.history.filter((entry) => entry.side === state.playerSide).length;
-  const difficulty = DIFFICULTY[state.difficulty].label;
+  const difficulty =
+    state.mode === "endgame"
+      ? `残局 · ${ENDGAME_PUZZLES[state.endgameIndex].name}`
+      : DIFFICULTY[state.difficulty].label;
   const playerWon = winner === state.playerSide;
 
   let title;
@@ -855,7 +1024,7 @@ function finishGame(winner, reason) {
   let seal;
 
   if (playerWon) {
-    kicker = "你胜";
+    kicker = state.mode === "endgame" ? "破局成功" : "你胜";
     seal = "胜";
     if (reason === "stalemate") {
       title = "困毙";
@@ -893,6 +1062,7 @@ function presentResultCard() {
     dom.resultSubtitle.textContent = state.result.subtitle;
     dom.resultDifficulty.textContent = state.result.difficulty;
     dom.resultRounds.textContent = `${state.result.rounds} 回合`;
+    dom.resultRestart.textContent = state.mode === "endgame" ? "重玩本关" : "再来一局";
     dom.resultOverlay.hidden = false;
     dom.resultRestart.focus();
   }, 360);
@@ -924,7 +1094,7 @@ function undoMove() {
   }
 
   const previous = state.history[state.history.length - 1] || null;
-  const restored = R.parseFen(previous ? previous.fenAfter : INITIAL_FEN);
+  const restored = R.parseFen(previous ? previous.fenAfter : state.initialFen);
   state.board = restored.board;
   state.turn = restored.turn;
   state.selected = null;
@@ -963,7 +1133,7 @@ async function loadEngineStatus() {
     state.engineLoading = false;
     state.engineLoadPercent = 100;
     updatePanel();
-    if (state.playerSide === BLACK && state.history.length === 0 && !state.gameOver && !state.thinking) {
+    if (state.turn !== state.playerSide && state.history.length === 0 && !state.gameOver && !state.thinking) {
       state.thinking = true;
       updatePanel();
       requestAiMove();
@@ -977,6 +1147,13 @@ async function loadEngineStatus() {
 }
 
 function bindEvents() {
+  dom.modeSwitch.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-mode]");
+    if (button) setMode(button.dataset.mode);
+  });
+  dom.prevEndgameButton.addEventListener("click", () => stepEndgame(-1));
+  dom.nextEndgameButton.addEventListener("click", () => stepEndgame(1));
+
   dom.difficultySwitch.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-difficulty]");
     if (button) setDifficulty(button.dataset.difficulty);
@@ -985,14 +1162,42 @@ function bindEvents() {
     const button = event.target.closest("button[data-side]");
     if (button) setPlayerSide(button.dataset.side === "w" ? RED : BLACK);
   });
+
   dom.muteButton.addEventListener("click", toggleMute);
-  dom.drawerMuteButton.addEventListener("click", toggleMute);
   dom.settingsButton.addEventListener("click", () => setSettingsOpen(!state.settingsOpen));
+  dom.settingsCollapseButton.addEventListener("click", toggleDesktopSettingsCollapse);
   dom.closeSettingsButton.addEventListener("click", () => setSettingsOpen(false));
   dom.settingsBackdrop.addEventListener("click", () => setSettingsOpen(false));
+
+  dom.volumeSlider.addEventListener("input", (event) => {
+    const pct = Number(event.target.value);
+    state.volume = Math.max(0, Math.min(1, pct / 100));
+    state.muted = pct <= 0;
+    writePrefs();
+    syncSettingsUi();
+  });
+
+  dom.brightnessSlider.addEventListener("input", (event) => {
+    const pct = Number(event.target.value);
+    state.brightness = Math.max(0.6, Math.min(1.5, pct / 100));
+    if (scene3d) scene3d.setBrightness(state.brightness);
+    writePrefs();
+    syncSettingsUi();
+  });
+
+  dom.moveHintsToggle.addEventListener("change", (event) => {
+    state.showMoveHints = Boolean(event.target.checked);
+    writePrefs();
+    syncScene();
+    showToast(state.showMoveHints ? "已开启走法提示" : "已关闭走法提示");
+  });
+
+  dom.lockViewToggle.addEventListener("change", (event) => {
+    setCameraLocked(Boolean(event.target.checked), true);
+  });
+
   dom.hintButton.addEventListener("click", requestMasterHint);
   dom.viewButton.addEventListener("click", toggleViewMode);
-  dom.lockViewButton.addEventListener("click", toggleCameraLock);
   dom.undoButton.addEventListener("click", undoMove);
   dom.restartButton.addEventListener("click", () => resetGame(true));
   dom.resultRestart.addEventListener("click", () => resetGame(true));
@@ -1012,7 +1217,7 @@ function bindEvents() {
       toggleViewMode();
     } else if (key === "l") {
       event.preventDefault();
-      toggleCameraLock();
+      setCameraLocked(!state.cameraLocked, true);
     } else if (key === "m") {
       event.preventDefault();
       toggleMute();
